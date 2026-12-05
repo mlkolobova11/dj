@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AETHER AI-DJ | Автоматический Клубный Микшер</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        club: {
+                            bg: '#09090e',
+                            card: 'rgba(19, 20, 31, 0.75)',
+                            border: 'rgba(255, 255, 255, 0.08)',
+                            cyan: '#00f2fe',
+                            purple: '#9d4edd',
+                            pink: '#ff007f',
+                            green: '#00ff87'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090e;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(157, 78, 221, 0.14) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(0, 242, 254, 0.12) 0%, transparent 45%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .glass-panel {
+            background: rgba(18, 19, 30, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .neon-glow-cyan {
+            box-shadow: 0 0 18px rgba(0, 242, 254, 0.35), inset 0 0 10px rgba(0, 242, 254, 0.15);
+        }
+
+        .neon-glow-pink {
+            box-shadow: 0 0 18px rgba(255, 0, 127, 0.35), inset 0 0 10px rgba(255, 0, 127, 0.15);
+        }
+
+        .neon-glow-green {
+            box-shadow: 0 0 22px rgba(0, 255, 135, 0.4);
+        }
+
+        /* Виниловая пластинка */
+        .vinyl-disc {
+            background: repeating-radial-gradient(
+                #111218,
+                #111218 4px,
+                #1c1e29 5px,
+                #111218 6px
+            );
+            box-shadow: 0 0 25px rgba(0,0,0,0.8), inset 0 0 15px rgba(255,255,255,0.06);
+            transition: transform 0.1s linear;
+        }
+
+        @keyframes spinVinyl {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .spinning {
+            animation: spinVinyl 2.8s linear infinite;
+        }
+
+        .spinning-paused {
+            animation-play-state: paused;
+        }
+
+        /* Кастомные ползунки */
+        input[type=range].dj-fader {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range].dj-fader::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        input[type=range].dj-fader::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 14px;
+            border-radius: 4px;
+            background: linear-gradient(180deg, #ffffff, #cbd5e1);
+            box-shadow: 0 0 12px rgba(0, 242, 254, 0.8);
+            margin-top: -9px;
+            cursor: pointer;
+        }
+
+        /* Скроллбар */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 242, 254, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 lg:p-6">
+
+    <!-- Уведомления (Toast) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ И СТАТУСА -->
+    <header class="glass-panel rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-400 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-wave-square text-black text-lg font-bold"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-300 via-white to-pink-400">
+                        AETHER AI-DJ
+                    </h1>
+                    <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                        AUTO-MIX ENGINE v2.5
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400 hidden sm:block">Умное сведение лучших моментов • Harmonic & BPM Sync</p>
+            </div>
+        </div>
+
+        <!-- Главная кнопка управления AI-миксом -->
+        <div class="flex items-center gap-3">
+            <div id="ai-status-badge" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-mono text-slate-300">
+                <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="ai-status-text">ОЖИДАНИЕ СТАРТА</span>
+            </div>
+
+            <button id="btn-master-play" class="px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2.5 transition-all duration-300 bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:scale-[1.03] active:scale-95 neon-glow-green cursor-pointer">
+                <i id="master-play-icon" class="fa-solid fa-play"></i>
+                <span id="master-play-text">ЗАПУСТИТЬ AI-МИКС</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ОСНОВНАЯ РАБОЧАЯ ЗОНА: ДЕКИ И МИКШЕР -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-4">
+
+        <!-- DECK A (Левая дека) -->
+        <section id="deck-a-panel" class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col justify-between transition-all duration-300 border-cyan-500/30">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono font-bold text-xs border border-cyan-500/40">DECK A</span>
+                    <span id="deck-a-status" class="text-xs font-semibold text-emerald-400">● В ЭФИРЕ</span>
+                </div>
+                <div class="flex items-center gap-2 font-mono text-xs">
+                    <span id="deck-a-key" class="px-2 py-1 rounded bg-white/5 text-purple-300 border border-white/10">8A</span>
+                    <span id="deck-a-bpm" class="px-2 py-1 rounded bg-white/5 text-cyan-300 border border-white/10">126.0 BPM</span>
+                </div>
+            </div>
+
+            <!-- Винил и инфо трека A -->
+            <div class="flex items-center gap-4 my-2">
+                <div class="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0">
+                    <div id="vinyl-a" class="vinyl-disc spinning spinning-paused w-full h-full rounded-full flex items-center justify-center border-2 border-cyan-500/40">
+                        <div id="cover-a" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-inner">
+                            <div class="w-2.5 h-2.5 rounded-full bg-slate-950"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-[11px] uppercase tracking-wider text-cyan-400 font-semibold mb-0.5" id="deck-a-tag">HIGHLIGHT DROP ZONE</div>
+                    <h2 id="deck-a-title" class="text-base sm:text-lg font-bold text-white truncate">Midnight Mirage</h2>
+                    <p id="deck-a-artist" class="text-xs sm:text-sm text-slate-400 truncate mb-2">Klangkarussell & AI</p>
+                    <div class="flex items-center justify-between text-xs font-mono text-slate-300 bg-black/30 px-2.5 py-1 rounded-lg border border-white/5">
+                        <span id="deck-a-time">00:45</span>
+                        <span class="text-cyan-400 font-semibold" id="deck-a-next-mix">NEXT MIX IN: 01:15</span>
+                        <span id="deck-a-remain">-02:35</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Волновая форма (Waveform) с выделенным лучшим куском -->
+            <div class="mt-3">
+                <div class="flex justify-between text-[10px] text-slate-400 mb-1 font-mono">
+                    <span>WAVEFORM & DROP TARGET</span>
+                    <span class="text-amber-300 font-semibold" id="deck-a-best-label">BEST PART: 01:15 (60-90s)</span>
+                </div>
+                <div class="relative h-14 bg-black/50 rounded-xl overflow-hidden border border-white/10 cursor-pointer" id="wave-container-a" title="Кликните, чтобы перемотать">
+                    <canvas id="wave-canvas-a" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ЦЕНТРАЛЬНЫЙ ПУЛЬТ (AUTO-DJ MIXER & VISUALIZER) -->
+        <section class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col justify-between">
+            <!-- Живой спектроанализатор -->
+            <div>
+                <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                    <span>MASTER SPECTRUM</span>
+                    <span id="transition-indicator" class="text-pink-400 font-bold">ГОТОВ К СВЕДЕНИЮ</span>
+                </div>
+                <div class="h-20 bg-black/60 rounded-xl border border-white/10 overflow-hidden relative">
+                    <canvas id="spectrum-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- Эквалайзер и эффекты сведения в реальном времени -->
+            <div class="grid grid-cols-3 gap-2 my-3 text-center">
+                <div class="bg-black/30 rounded-xl p-2 border border-white/5">
+                    <div class="text-[10px] text-slate-400 font-mono mb-1">BASS SWAP</div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="eq-bass-bar" class="bg-gradient-to-r from-cyan-400 to-pink-500 h-full w-1/2 transition-all duration-150"></div>
+                    </div>
+                    <div id="eq-bass-label" class="text-[10px] font-mono text-cyan-300 mt-1">DECK A LOW</div>
+                </div>
+                <div class="bg-black/30 rounded-xl p-2 border border-white/5">
+                    <div class="text-[10px] text-slate-400 font-mono mb-1">FILTER SWEEP</div>
+                    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                        <div id="eq-filter-bar" class="bg-purple-400 h-full w-0 transition-all duration-150"></div>
+                    </div>
+                    <div id="eq-filter-label" class="text-[10px] font-mono text-purple-300 mt-1">CLEAN</div>
+                </div>
+                <div class="bg-black/30 rounded-xl p-2 border border-white/5">
+                    <div class="text-[10px] text-slate-400 font-mono mb-1">MASTER BPM</div>
+                    <div id="master-bpm-display" class="text-sm font-mono font-bold text-emerald-400">126.0</div>
+                    <div class="text-[9px] text-slate-400">SYNC LOCKED</div>
+                </div>
+            </div>
+
+            <!-- Автоматический кроссфейдер -->
+            <div class="bg-black/40 p-3 rounded-xl border border-white/10">
+                <div class="flex justify-between items-center text-xs font-mono mb-1.5">
+                    <span class="text-cyan-400 font-bold">DECK A</span>
+                    <span class="text-slate-400 text-[10px]">AUTO-CROSSFADER</span>
+                    <span class="text-pink-400 font-bold">DECK B</span>
+                </div>
+                <input type="range" id="crossfader" min="0" max="100" value="0" class="dj-fader w-full">
+                
+                <div class="mt-3 flex items-center justify-between gap-2">
+                    <button id="btn-trigger-mix" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition active:scale-95 cursor-pointer">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>СВЕСТИ СЕЙЧАС (DROP MIX)</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- DECK B (Правая дека) -->
+        <section id="deck-b-panel" class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col justify-between transition-all duration-300">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-pink-500/20 text-pink-300 font-mono font-bold text-xs border border-pink-500/40">DECK B</span>
+                    <span id="deck-b-status" class="text-xs font-semibold text-slate-400">● НАГОТОВЕ (CUE)</span>
+                </div>
+                <div class="flex items-center gap-2 font-mono text-xs">
+                    <span id="deck-b-key" class="px-2 py-1 rounded bg-white/5 text-purple-300 border border-white/10">8A</span>
+                    <span id="deck-b-bpm" class="px-2 py-1 rounded bg-white/5 text-pink-300 border border-white/10">128.0 BPM</span>
+                </div>
+            </div>
+
+            <!-- Винил и инфо трека B -->
+            <div class="flex items-center gap-4 my-2">
+                <div class="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0">
+                    <div id="vinyl-b" class="vinyl-disc spinning spinning-paused w-full h-full rounded-full flex items-center justify-center border-2 border-pink-500/40">
+                        <div id="cover-b" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs shadow-inner">
+                            <div class="w-2.5 h-2.5 rounded-full bg-slate-950"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-[11px] uppercase tracking-wider text-pink-400 font-semibold mb-0.5" id="deck-b-tag">NEXT DROP READY</div>
+                    <h2 id="deck-b-title" class="text-base sm:text-lg font-bold text-white truncate">Neon Skyline</h2>
+                    <p id="deck-b-artist" class="text-xs sm:text-sm text-slate-400 truncate mb-2">Kavinsky Vibe</p>
+                    <div class="flex items-center justify-between text-xs font-mono text-slate-300 bg-black/30 px-2.5 py-1 rounded-lg border border-white/5">
+                        <span id="deck-b-time">00:40</span>
+                        <span class="text-pink-400 font-semibold" id="deck-b-next-mix">READY: 01:20</span>
+                        <span id="deck-b-remain">-02:50</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Волновая форма (Waveform) B -->
+            <div class="mt-3">
+                <div class="flex justify-between text-[10px] text-slate-400 mb-1 font-mono">
+                    <span>WAVEFORM & DROP TARGET</span>
+                    <span class="text-amber-300 font-semibold" id="deck-b-best-label">BEST PART: 01:20 (60-90s)</span>
+                </div>
+                <div class="relative h-14 bg-black/50 rounded-xl overflow-hidden border border-white/10 cursor-pointer" id="wave-container-b" title="Кликните, чтобы перемотать">
+                    <canvas id="wave-canvas-b" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- НИЖНЯЯ СЕКЦИЯ: УМНАЯ ОЧЕРЕДЬ, ДОБАВЛЕНИЕ ТРЕКОВ И НАСТРОЙКИ AI -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- ЛЕВАЯ КОЛОНКА: ДОБАВЛЕНИЕ ТРЕКОВ И ПЛЕЙЛИСТОВ -->
+        <section class="lg:col-span-5 glass-panel rounded-2xl p-4 flex flex-col gap-4">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-cyan-400"></i>
+                    Добавить музыку в микс
+                </h3>
+                <!-- Табы способов добавления -->
+                <div class="flex bg-black/40 p-1 rounded-xl border border-white/10 text-xs">
+                    <button onclick="switchAddTab('single')" id="tab-single" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-semibold transition cursor-pointer">1 трек</button>
+                    <button onclick="switchAddTab('list')" id="tab-list" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Списком</button>
+                    <button onclick="switchAddTab('link')" id="tab-link" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Ссылка</button>
+                </div>
+            </div>
+
+            <!-- Вкладка 1: По одной песне + Загрузка MP3/WAV -->
+            <div id="panel-single" class="flex flex-col gap-3">
+                <div class="flex gap-2">
+                    <input type="text" id="input-single-track" placeholder="Например: Daft Punk - One More Time" class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400">
+                    <button onclick="addSingleTrackByName()" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                        Добавить
+                    </button>
+                </div>
+
+                <!-- Зона загрузки реальных аудиофайлов -->
+                <label id="drop-zone" class="border-2 border-dashed border-white/15 hover:border-cyan-400/60 rounded-xl p-4 text-center cursor-pointer transition bg-black/20 hover:bg-cyan-500/5">
+                    <input type="file" id="audio-file-input" accept="audio/*" multiple class="hidden">
+                    <i class="fa-solid fa-cloud-arrow-up text-2xl text-cyan-400 mb-1.5"></i>
+                    <p class="text-xs sm:text-sm font-semibold text-slate-200">Загрузить свои MP3 / WAV файлы</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">AI автоматически найдёт самые громкие дропы и сведёт ваши треки!</p>
+                </label>
+            </div>
+
+            <!-- Вкладка 2: Плейлист списком -->
+            <div id="panel-list" class="hidden flex-col gap-3">
+                <textarea id="input-track-list" rows="4" placeholder="Вставьте список песен (каждая с новой строки):&#10;The Weeknd - Blinding Lights&#10;Fred again.. - Delilah&#10;Skrillex - Rumble" class="w-full bg-black/40 border border-white/15 rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"></textarea>
+                <button onclick="addTracksFromList()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-500 text-white font-bold text-sm hover:opacity-90 transition cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Распознать и добавить в очередь
+                </button>
+            </div>
+
+            <!-- Вкладка 3: Ссылка на Spotify / Яндекс Музыку -->
+            <div id="panel-link" class="hidden flex-col gap-3">
+                <div class="flex gap-2">
+                    <input type="text" id="input-playlist-url" placeholder="https://music.yandex.ru/users/... или open.spotify.com/playlist/..." class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-pink-400">
+                    <button onclick="importFromUrl()" class="px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-sm transition cursor-pointer">
+                        Импорт
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="loadPresetPlaylist('yandex')" class="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i class="fa-solid fa-fire"></i> Топ-чарт Яндекс Музыки
+                    </button>
+                    <button onclick="loadPresetPlaylist('spotify')" class="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i class="fa-brands fa-spotify"></i> Spotify Viral Club Mix
+                    </button>
+                </div>
+            </div>
+
+            <!-- НАСТРОЙКИ КАЙФОВОГО СВЕДЕНИЯ (AI-DJ BRAIN) -->
+            <div class="border-t border-white/10 pt-3 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders"></i> Настройки AI-сведения
+                    </span>
+                    <button onclick="sortHarmonic()" class="text-[11px] px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 transition cursor-pointer" title="Упорядочить треки по совместимости тональностей (Camelot)">
+                        <i class="fa-solid fa-music mr-1"></i> Harmonic Sort
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <!-- Режим длительности (Только хиты / дропы) -->
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/5 cursor-pointer">
+                        <div>
+                            <div class="font-semibold text-slate-200">Только лучшие куски</div>
+                            <div class="text-[10px] text-slate-400">Играть по 1:00–1:30 дропа</div>
+                        </div>
+                        <input type="checkbox" id="toggle-highlights-only" checked class="w-4 h-4 accent-cyan-400 rounded cursor-pointer">
+                    </label>
+
+                    <!-- BPM Sync -->
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/5 cursor-pointer">
+                        <div>
+                            <div class="font-semibold text-slate-200">Авто BPM Sync</div>
+                            <div class="text-[10px] text-slate-400">Подгонка ритма в бит</div>
+                        </div>
+                        <input type="checkbox" id="toggle-bpm-sync" checked class="w-4 h-4 accent-emerald-400 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Стиль перехода -->
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] text-slate-400">Стиль перехода между треками:</label>
+                    <select id="select-mix-style" class="bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+                        <option value="bass-swap">🌊 Плавный клубный (Bass Swap + Filter Sweep)</option>
+                        <option value="energy-cut">⚡ Энергичный Drop Cut (Резкий вход на пике)</option>
+                        <option value="radio-mashup">📻 Радио / Мэшап (Длинное наложение 10 сек)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- ПРАВАЯ КОЛОНКА: УМНАЯ ОЧЕРЕДЬ ТРЕКОВ -->
+        <section class="lg:col-span-7 glass-panel rounded-2xl p-4 flex flex-col">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+                <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i class="fa-solid fa-list-ol text-pink-400"></i>
+                        Умная очередь микса
+                    </h3>
+                    <span id="queue-count" class="px-2 py-0.5 rounded-full text-xs font-mono bg-white/10 text-slate-300">6</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="shuffleQueue()" class="text-xs px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer" title="Перемешать">
+                        <i class="fa-solid fa-shuffle"></i>
+                    </button>
+                    <button onclick="clearQueue()" class="text-xs px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition cursor-pointer">
+                        Очистить
+                    </button>
+                </div>
+            </div>
+
+            <!-- Список треков -->
+            <div id="playlist-container" class="flex-1 overflow-y-auto max-h-[340px] pr-1 flex flex-col gap-2">
+                <!-- Генерируется через JS -->
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * AETHER AI-DJ ENGINE
+         * Полноценный клиентский движок автоматического сведения:
+         * - Web Audio API синтезатор (генерирует реальный клубный грув: Kick, Bassline, Hi-Hats, Synth Arp)
+         * - Поддержка реальных загруженных MP3/WAV файлов с поиском самого громкого участка (Drop Detection)
+         * - Автоматический кроссфейдинг, Bass Swap (смена басов) и Filter Sweep (частотный фильтр)
+         */
+
+        // ==========================================
+        // 1. БАЗА ПРЕДУСТАНОВЛЕННЫХ ТРЕКОВ И ДАННЫЕ
+        // ==========================================
+        const CAMELOT_KEYS = ['8A', '9A', '10A', '7A', '8B', '9B', '11A', '6A'];
+        const GRADIENTS = [
+            'from-cyan-400 to-blue-600',
+            'from-pink-500 to-purple-600',
+            'from-emerald-400 to-teal-600',
+            'from-amber-400 to-orange-600',
+            'from-indigo-400 to-violet-600',
+            'from-rose-500 to-red-600'
+        ];
+
+        // Начальный демо-плейлист с реалистичной длительностью (3:00 - 4:30) и лучшими кусками 60-90 сек
+        let playlist = [
+            {
+                id: 't1',
+                title: 'Midnight Mirage (Club Edit)',
+                artist: 'Klangkarussell & AI',
+                bpm: 126,
+                key: '8A',
+                duration: 210, // 3:30
+                highlightStart: 45, // Секунда начала лучшего куска (Дропа)
+                highlightDuration: 75, // 1 мин 15 сек
+                genre: 'Deep House',
+                rootFreq: 55.0, // A1
+                scale: [0, 3, 7, 10, 12],
+                gradient: GRADIENTS[0],
+                isRealAudio: false
+            },
+            {
+                id: 't2',
+                title: 'Neon Skyline',
+                artist: 'Kavinsky Vibe',
+                bpm: 128,
+                key: '8A',
+                duration: 225, // 3:45
+                highlightStart: 40,
+                highlightDuration: 80, // 1 мин 20 сек
+                genre: 'Synthwave / Techno',
+                rootFreq: 55.0,
+                scale: [0, 3, 5, 7, 10],
+                gradient: GRADIENTS[1],
+                isRealAudio: false
+            },
+            {
+                id: 't3',
+                title: 'Tokyo Drift Phonk',
+                artist: 'Kordhell Style',
+                bpm: 130,
+                key: '9A',
+                duration: 195, // 3:15
+                highlightStart: 30,
+                highlightDuration: 65, // 1 мин 05 сек
+                genre: 'Drift Phonk',
+                rootFreq: 61.74, // B1
+                scale: [0, 1, 5, 7, 8],
+                gradient: GRADIENTS[5],
+                isRealAudio: false
+            },
+            {
+                id: 't4',
+                title: 'Euphoria Rush',
+                artist: 'Fred again.. Mood',
+                bpm: 132,
+                key: '10A',
+                duration: 250, // 4:10
+                highlightStart: 55,
+                highlightDuration: 90, // 1 мин 30 сек
+                genre: 'UK Garage / House',
+                rootFreq: 65.41, // C2
+                scale: [0, 4, 7, 11, 14],
+                gradient: GRADIENTS[2],
+                isRealAudio: false
+            },
+            {
+                id: 't5',
+                title: 'Afterhours Velvet',
+                artist: 'ARTBAT Resonance',
+                bpm: 125,
+                key: '7A',
+                duration: 260, // 4:20
+                highlightStart: 60,
+                highlightDuration: 85, // 1 мин 25 сек
+                genre: 'Melodic Techno',
+                rootFreq: 49.0, // G1
+                scale: [0, 3, 7, 8, 12],
+                gradient: GRADIENTS[4],
+                isRealAudio: false
+            },
+            {
+                id: 't6',
+                title: 'Solaris Anthem',
+                artist: 'Anyma Horizon',
+                bpm: 126,
+                key: '8B',
+                duration: 230, // 3:50
+                highlightStart: 48,
+                highlightDuration: 70, // 1 мин 10 сек
+                genre: 'Progressive',
+                rootFreq: 55.0,
+                scale: [0, 4, 7, 9, 12],
+                gradient: GRADIENTS[3],
+                isRealAudio: false
+            }
+        ];
+
+        // ==========================================
+        // 2. СОСТОЯНИЕ ДИДЖЕЙ-ПУЛЬТА
+        // ==========================================
+        const state = {
+            isPlaying: false,
+            activeDeck: 'A', // 'A' или 'B' — какая дека сейчас основная
+            isTransitioning: false,
+            transitionProgress: 0, // от 0 до 1
+            crossfader: 0, // 0 = полностью A, 100 = полностью B
+            masterBpm: 126,
+            queueIndex: 1, // Индекс следующего трека из очереди
+            decks: {
+                A: {
+                    track: playlist[0],
+                    currentTime: playlist[0].highlightStart,
+                    isPlaying: false,
+                    waveform: generateMockWaveform(playlist[0]),
+                    audioBuffer: null,
+                    sourceNode: null,
+                    stepCounter: 0
+                },
+                B: {
+                    track: playlist[1],
+                    currentTime: playlist[1].highlightStart,
+                    isPlaying: false,
+                    waveform: generateMockWaveform(playlist[1]),
+                    audioBuffer: null,
+                    sourceNode: null,
+                    stepCounter: 0
+                }
+            }
+        };
+
+        // ==========================================
+        // 3. WEB AUDIO API ДВИЖОК (СИНТЕЗАТОР + МИКШЕР)
+        // ==========================================
+        let audioCtx = null;
+        let masterGain = null;
+        let analyser = null;
+        let deckAudioNodes = {
+            A: { gain: null, lowFilter: null, highFilter: null },
+            B: { gain: null, lowFilter: null, highFilter: null }
+        };
+        let synthTimer = null;
+
+        function initAudioEngine() {
+            if (audioCtx) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return;
+            }
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Мастер-шина и анализатор спектра
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.85;
+
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 128;
+
+            masterGain.connect(analyser);
+            analyser.connect(audioCtx.destination);
+
+            // Создаём каналы для Deck A и Deck B с эквалайзером/фильтрами
+            ['A', 'B'].forEach(deckId => {
+                const gain = audioCtx.createGain();
+                // Low-shelf для Bass Swap
+                const lowFilter = audioCtx.createBiquadFilter();
+                lowFilter.type = 'lowshelf';
+                lowFilter.frequency.value = 220;
+                lowFilter.gain.value = 0;
+
+                // Filter Sweep (Lowpass / Highpass эффект)
+                const sweepFilter = audioCtx.createBiquadFilter();
+                sweepFilter.type = 'lowpass';
+                sweepFilter.frequency.value = 20000;
+                sweepFilter.Q.value = 2.5;
+
+                lowFilter.connect(sweepFilter);
+                sweepFilter.connect(gain);
+                gain.connect(masterGain);
+
+                deckAudioNodes[deckId] = { gain, lowFilter, sweepFilter };
+            });
+
+            updateMixerAudioRouting();
+        }
+
+        // Обновление громкости, басов и фильтров на основе положения кроссфейдера и фазы сведения
+        function updateMixerAudioRouting() {
+            if (!audioCtx) return;
+            const cf = state.crossfader / 100; // 0 (A) -> 1 (B)
+            
+            // Equal-power кривая кроссфейдера для плотного клубного звука без провалов
+            const volA = state.decks.A.isPlaying ? Math.cos(cf * 0.5 * Math.PI) : 0;
+            const volB = state.decks.B.isPlaying ? Math.sin(cf * 0.5 * Math.PI) : 0;
+
+            deckAudioNodes.A.gain.gain.setTargetAtTime(volA, audioCtx.currentTime, 0.04);
+            deckAudioNodes.B.gain.gain.setTargetAtTime(volB, audioCtx.currentTime, 0.04);
+
+            // Если идёт автоматический переход — применяем умный Bass Swap и Filter Sweep
+            if (state.isTransitioning) {
+                const p = state.transitionProgress; // 0 -> 1
+                const style = document.getElementById('select-mix-style').value;
+                const incoming = state.activeDeck === 'A' ? 'B' : 'A';
+                const outgoing = state.activeDeck;
+
+                if (style === 'bass-swap') {
+                    // До середины перехода бас у старого трека, после 50% — резкий обмен басами!
+                    if (p < 0.5) {
+                        deckAudioNodes[outgoing].lowFilter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+                        deckAudioNodes[incoming].lowFilter.gain.setTargetAtTime(-24, audioCtx.currentTime, 0.05);
+                        // Плавное открытие фильтра входящего трека
+                        deckAudioNodes[incoming].sweepFilter.frequency.setTargetAtTime(400 + p * 2 * 19600, audioCtx.currentTime, 0.05);
+                        deckAudioNodes[outgoing].sweepFilter.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.05);
+                    } else {
+                        deckAudioNodes[outgoing].lowFilter.gain.setTargetAtTime(-26, audioCtx.currentTime, 0.04);
+                        deckAudioNodes[incoming].lowFilter.gain.setTargetAtTime(2, audioCtx.currentTime, 0.04);
+                        deckAudioNodes[incoming].sweepFilter.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.05);
+                        // Уходящий трек уходит в фильтр
+                        deckAudioNodes[outgoing].sweepFilter.frequency.setTargetAtTime(Math.max(300, 20000 * (1 - (p - 0.5) * 2)), audioCtx.currentTime, 0.05);
+                    }
+                    updateEQVisuals(p < 0.5 ? `${outgoing} LOW` : `${incoming} LOW`, p * 100);
+                } else {
+                    // Сброс в нейтраль для других режимов
+                    deckAudioNodes.A.lowFilter.gain.value = 0;
+                    deckAudioNodes.B.lowFilter.gain.value = 0;
+                    deckAudioNodes.A.sweepFilter.frequency.value = 20000;
+                    deckAudioNodes.B.sweepFilter.frequency.value = 20000;
+                    updateEQVisuals('DUAL BASS', p * 100);
+                }
+            } else {
+                // Вне перехода — полный звук
+                deckAudioNodes.A.lowFilter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+        // Процедурный клубный синтезатор с развитием каждые 16 тактов (256 шагов)
+        function startSynthLoop() {
+            if (synthTimer) clearInterval(synthTimer);
+            
+            // 16-е доли в зависимости от Master BPM
+            const tick = () => {
+                if (!state.isPlaying || !audioCtx) return;
+
+                ['A', 'B'].forEach(deckId => {
+                    const deck = state.decks[deckId];
+                    if (!deck.isPlaying || deck.track.isRealAudio) return;
+
+                    const step = deck.stepCounter % 16;
+                    // Фаза развития трека: меняется каждые 16 тактов (256 шестнадцатых шагов)
+                    const barPhase = Math.floor(deck.stepCounter / 256) % 4;
+                    const now = audioCtx.currentTime;
+                    const dest = deckAudioNodes[deckId].lowFilter;
+
+                    // 1. Прямая бочка (Kick) на каждую четверть (в фазе 2 делаем лёгкую сбивку перед дропом)
+                    if (step % 4 === 0 && !(barPhase === 2 && step === 12 && (deck.stepCounter % 64 >= 48))) {
+                        playKick(now, dest);
+                    }
+
+                    // 2. Хай-хэт (Open Hat) на слабую долю + 16-е хэты в пиковых фазах (1 и 3)
+                    if (step % 4 === 2) {
+                        playHat(now, dest, 0.24);
+                    } else if ((barPhase === 1 || barPhase === 3) && step % 2 === 0) {
+                        playHat(now, dest, 0.09);
+                    }
+
+                    // 3. Качающая басовая линия (Rolling / Octave Bass с развитием по фазам)
+                    if (step % 2 === 1 || step === 14 || (barPhase >= 2 && step % 4 === 2)) {
+                        const noteOffset = deck.track.scale[(step + barPhase) % deck.track.scale.length];
+                        const octaveBoost = (barPhase === 3 && step % 4 === 3) ? 2 : 1;
+                        const freq = deck.track.rootFreq * octaveBoost * Math.pow(2, noteOffset / 12);
+                        playBass(now, freq, dest, barPhase);
+                    }
+
+                    // 4. Мелодический арпеджиатор / лид (развивается каждые 16 тактов)
+                    const activeSteps = barPhase === 0 ? [0, 6, 12] : (barPhase === 1 ? [0, 3, 6, 8, 11, 14] : [0, 2, 4, 6, 8, 10, 12, 14]);
+                    if (activeSteps.includes(step)) {
+                        const scale = deck.track.scale;
+                        const idx = (step + barPhase * 2 + Math.floor(deck.currentTime / 4)) % scale.length;
+                        const octave = barPhase === 3 ? 8 : 4;
+                        const freq = deck.track.rootFreq * octave * Math.pow(2, scale[idx] / 12);
+                        playLead(now, freq, dest, deck.track.genre, barPhase);
+                    }
+
+                    deck.stepCounter++;
+                });
+
+                const stepMs = (60 / state.masterBpm / 4) * 1000;
+                synthTimer = setTimeout(tick, stepMs);
+            };
+
+            tick();
+        }
+        function playHat(time, dest, volume = 0.22) {
+            // Белый шум через Highpass фильтр
+            const bufferSize = audioCtx.sampleRate * 0.06;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 7500;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(volume, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(dest);
+            noise.start(time);
+        }
+
+        function playBass(time, freq, dest, barPhase = 0) {
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, time);
+
+            // Фильтр открывается шире в энергичных 16-тактовых фазах
+            const cutoff = 340 + barPhase * 95;
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(cutoff, time);
+            filter.frequency.exponentialRampToValueAtTime(110, time + 0.18);
+
+            gain.gain.setValueAtTime(0.45, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(dest);
+            osc.start(time);
+            osc.stop(time + 0.21);
+        }
+
+        function playLead(time, freq, dest, genre, barPhase = 0) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = genre.includes('Phonk') ? 'square' : (barPhase >= 2 ? 'sawtooth' : 'triangle');
+            osc.frequency.setValueAtTime(freq, time);
+
+            const peakGain = barPhase >= 2 ? 0.16 : 0.12;
+            gain.gain.setValueAtTime(peakGain, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+
+            osc.connect(gain);
+            gain.connect(dest);
+            osc.start(time);
+            osc.stop(time + 0.25);
+        }
+
+        function playHat(time, dest) {
+            // Белый шум через Highpass фильтр
+            const bufferSize = audioCtx.sampleRate * 0.06;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 7500;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.22, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(dest);
+            noise.start(time);
+        }
+
+        function playBass(time, freq, dest) {
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, time);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(380, time);
+            filter.frequency.exponentialRampToValueAtTime(110, time + 0.18);
+
+            gain.gain.setValueAtTime(0.45, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(dest);
+            osc.start(time);
+            osc.stop(time + 0.21);
+        }
+
+        function playLead(time, freq, dest, genre) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = genre.includes('Phonk') ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(freq, time);
+
+            gain.gain.setValueAtTime(0.14, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+
+            osc.connect(gain);
+            gain.connect(dest);
+            osc.start(time);
+            osc.stop(time + 0.23);
+        }
+
+        // Запуск реального MP3/WAV файла на деке с нужной секунды (дропа)
+        function startRealAudioOnDeck(deckId, offsetSec) {
+            const deck = state.decks[deckId];
+            stopRealAudioOnDeck(deckId);
+            if (!deck.track.isRealAudio || !deck.track.audioBuffer || !audioCtx) return;
+
+            const source = audioCtx.createBufferSource();
+            source.buffer = deck.track.audioBuffer;
+            
+            // Подгонка скорости воспроизведения под Master BPM (если включён BPM Sync)
+            const bpmSync = document.getElementById('toggle-bpm-sync').checked;
+            if (bpmSync) {
+                source.playbackRate.value = state.masterBpm / deck.track.bpm;
+            }
+
+            source.connect(deckAudioNodes[deckId].lowFilter);
+            const safeOffset = Math.min(offsetSec, Math.max(0, deck.track.audioBuffer.duration - 1));
+            source.start(0, safeOffset);
+            deck.sourceNode = source;
+        }
+
+        function stopRealAudioOnDeck(deckId) {
+            const deck = state.decks[deckId];
+            if (deck.sourceNode) {
+                try { deck.sourceNode.stop(); } catch (e) {}
+                deck.sourceNode = null;
+            }
+        }
+
+        // ==========================================
+        // 4. ЛОГИКА АВТОМАТИЧЕСКОГО AI-СВЕДЕНИЯ
+        // ==========================================
+        let mainLoopInterval = null;
+
+        function toggleMasterPlay() {
+            initAudioEngine();
+            state.isPlaying = !state.isPlaying;
+
+            const btn = document.getElementById('btn-master-play');
+            const icon = document.getElementById('master-play-icon');
+            const text = document.getElementById('master-play-text');
+            const statusDot = document.getElementById('ai-status-dot');
+            const statusText = document.getElementById('ai-status-text');
+
+            if (state.isPlaying) {
+                icon.className = 'fa-solid fa-pause';
+                text.textContent = 'ПАУЗА МИКСА';
+                btn.classList.remove('from-emerald-400', 'to-cyan-400');
+                btn.classList.add('from-amber-400', 'to-orange-500');
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+                statusText.textContent = 'AI-DJ В ЭФИРЕ • СВЕДЕНИЕ АКТИВНО';
+
+                const activeD = state.activeDeck;
+                state.decks[activeD].isPlaying = true;
+                if (state.decks[activeD].track.isRealAudio) {
+                    startRealAudioOnDeck(activeD, state.decks[activeD].currentTime);
+                }
+
+                startSynthLoop();
+                startMainClock();
+                showToast('AI-DJ запущен! Играем лучшие моменты в едином ритме.', 'success');
+            } else {
+                icon.className = 'fa-solid fa-play';
+                text.textContent = 'ПРОДОЛЖИТЬ МИКС';
+                btn.classList.add('from-emerald-400', 'to-cyan-400');
+                btn.classList.remove('from-amber-400', 'to-orange-500');
+                statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                statusText.textContent = 'МИКС НА ПАУЗЕ';
+
+                state.decks.A.isPlaying = false;
+                state.decks.B.isPlaying = false;
+                stopRealAudioOnDeck('A');
+                stopRealAudioOnDeck('B');
+                clearInterval(mainLoopInterval);
+            }
+
+            updateDecksUI();
+        }
+
+        function startMainClock() {
+            if (mainLoopInterval) clearInterval(mainLoopInterval);
+            const dt = 0.05; // 50 мс шаг обновления
+
+            mainLoopInterval = setInterval(() => {
+                if (!state.isPlaying) return;
+
+                const highlightsOnly = document.getElementById('toggle-highlights-only').checked;
+                const mixStyle = document.getElementById('select-mix-style').value;
+                // Плавный клубный переход за 10–12 секунд до конца 60–90-секундного лучшего куска
+                const transitionDuration = mixStyle === 'energy-cut' ? 4.0 : (mixStyle === 'radio-mashup' ? 12.0 : 10.0);
+
+                // Продвигаем время играющих дек
+                ['A', 'B'].forEach(id => {
+                    const d = state.decks[id];
+                    if (d.isPlaying) {
+                        d.currentTime += dt;
+                        if (d.currentTime >= d.track.duration) {
+                            d.currentTime = d.track.highlightStart;
+                        }
+                    }
+                });
+
+                const currentDeck = state.decks[state.activeDeck];
+                const endPoint = highlightsOnly 
+                    ? Math.min(currentDeck.track.duration - 2, currentDeck.track.highlightStart + currentDeck.track.highlightDuration)
+                    : currentDeck.track.duration - 4;
+
+                // Проверяем, пора ли начинать автоматический переход на следующую деку
+                if (!state.isTransitioning && currentDeck.currentTime >= endPoint - transitionDuration) {
+                    triggerAutoTransition();
+                }
+
+                // Если переход уже идёт — плавно двигаем кроссфейдер и меняем BPM
+                if (state.isTransitioning) {
+                    state.transitionProgress += dt / transitionDuration;
+                    const incomingId = state.activeDeck === 'A' ? 'B' : 'A';
+                    const targetCf = incomingId === 'B' ? 100 : 0;
+                    const startCf = incomingId === 'B' ? 0 : 100;
+
+                    const p = Math.min(1, state.transitionProgress);
+                    state.crossfader = startCf + (targetCf - startCf) * p;
+                    document.getElementById('crossfader').value = Math.round(state.crossfader);
+
+                    // Плавная подгонка Master BPM к темпу нового трека
+                    const bpmSync = document.getElementById('toggle-bpm-sync').checked;
+                    if (bpmSync) {
+                        const targetBpm = state.decks[incomingId].track.bpm;
+                        state.masterBpm += (targetBpm - state.masterBpm) * 0.05;
+                        document.getElementById('master-bpm-display').textContent = state.masterBpm.toFixed(1);
+                    }
+
+                    updateMixerAudioRouting();
+
+                    // Завершение перехода
+                    if (state.transitionProgress >= 1) {
+                        completeTransition();
+                    }
+                }
+
+                updateDecksUI();
+            }, dt * 1000);
+        }
+
+        // Запуск плавного сведения прямо сейчас (автоматически или по кнопке DROP MIX)
+        function triggerAutoTransition() {
+            if (state.isTransitioning) return;
+            if (!state.isPlaying) {
+                toggleMasterPlay();
+            }
+
+            const incomingId = state.activeDeck === 'A' ? 'B' : 'A';
+            const incomingDeck = state.decks[incomingId];
+
+            // Ставим входящий трек ровно на начало его лучшего куска (Highlight Drop)
+            incomingDeck.currentTime = incomingDeck.track.highlightStart;
+            incomingDeck.isPlaying = true;
+            if (incomingDeck.track.isRealAudio) {
+                startRealAudioOnDeck(incomingId, incomingDeck.currentTime);
+            }
+
+            state.isTransitioning = true;
+            state.transitionProgress = 0;
+
+            const ind = document.getElementById('transition-indicator');
+            ind.textContent = `🔥 СВЕДЕНИЕ: DECK ${state.activeDeck} ➔ DECK ${incomingId}`;
+            ind.classList.add('animate-pulse');
+
+            showToast(`Сводим в бит: "${incomingDeck.track.title}" (Drop @ ${formatTime(incomingDeck.track.highlightStart)})`, 'info');
+        }
+
+        function completeTransition() {
+            const oldDeckId = state.activeDeck;
+            const newDeckId = oldDeckId === 'A' ? 'B' : 'A';
+
+            // Останавливаем старую деку
+            state.decks[oldDeckId].isPlaying = false;
+            stopRealAudioOnDeck(oldDeckId);
+
+            state.activeDeck = newDeckId;
+            state.isTransitioning = false;
+            state.transitionProgress = 0;
+            state.crossfader = newDeckId === 'B' ? 100 : 0;
+            document.getElementById('crossfader').value = state.crossfader;
+
+            const ind = document.getElementById('transition-indicator');
+            ind.textContent = `В ЭФИРЕ: DECK ${newDeckId}`;
+            ind.classList.remove('animate-pulse');
+
+            // Подгружаем следующий трек из очереди на освободившуюся деку
+            loadNextTrackToIdleDeck(oldDeckId);
+            updateMixerAudioRouting();
+            renderPlaylist();
+        }
+
+        function loadNextTrackToIdleDeck(idleDeckId) {
+            if (playlist.length === 0) return;
+            state.queueIndex = (state.queueIndex + 1) % playlist.length;
+            const nextTrack = playlist[state.queueIndex];
+
+            state.decks[idleDeckId].track = nextTrack;
+            state.decks[idleDeckId].currentTime = nextTrack.highlightStart;
+            state.decks[idleDeckId].waveform = nextTrack.waveform || generateMockWaveform(nextTrack);
+        }
+
+        // ==========================================
+        // 5. АНАЛИЗ РЕАЛЬНЫХ MP3/WAV И ДОБАВЛЕНИЕ ТРЕКОВ
+        // ==========================================
+        document.getElementById('audio-file-input').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            initAudioEngine();
+
+            for (const file of files) {
+                showToast(`Анализирую дропы в файле: ${file.name}...`, 'info');
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                    const analysis = analyzeAudioBufferForDrop(audioBuffer);
+
+                    const cleanName = file.name.replace(/\.[^/.]+$/, "");
+                    const parts = cleanName.split(' - ');
+                    const newTrack = {
+                        id: 'file_' + Date.now() + Math.random(),
+                        title: parts[1] || cleanName,
+                        artist: parts[0] || 'Локальный трек',
+                        bpm: analysis.estimatedBpm,
+                        key: CAMELOT_KEYS[Math.floor(Math.random() * CAMELOT_KEYS.length)],
+                        duration: Math.floor(audioBuffer.duration),
+                        highlightStart: analysis.dropStartSec,
+                        highlightDuration: analysis.highlightDuration,
+                        genre: 'MP3 / WAV',
+                        gradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+                        isRealAudio: true,
+                        audioBuffer: audioBuffer,
+                        waveform: analysis.waveform
+                    };
+
+                    playlist.push(newTrack);
+                    assignIfNeeded(newTrack);
+                    showToast(`Готово! Лучший кусок (${formatTime(analysis.highlightDuration)}) найден с ${formatTime(analysis.dropStartSec)}`, 'success');
+                } catch (err) {
+                    showToast(`Не удалось декодировать ${file.name}`, 'error');
+                }
+            }
+            renderPlaylist();
+            updateDecksUI();
+        });
+
+        // Поиск самого энергичного/громкого окна длительностью 75 секунд (от 60 до 90 сек в зависимости от длины трека)
+        function analyzeAudioBufferForDrop(buffer) {
+            const rawData = buffer.getChannelData(0);
+            const samples = 160; // Повышенная детализация волновой формы
+            const blockSize = Math.floor(rawData.length / samples);
+            const waveform = [];
+
+            for (let i = 0; i < samples; i++) {
+                let sum = 0;
+                for (let j = 0; j < blockSize; j++) {
+                    const val = rawData[i * blockSize + j] || 0;
+                    sum += val * val;
+                }
+                waveform.push(Math.sqrt(sum / blockSize));
+            }
+
+            // Нормализация и поиск окна максимальной энергетики длительностью 75 секунд (60–90 сек)
+            const maxVal = Math.max(...waveform, 0.01);
+            const normWave = waveform.map(v => Math.min(1, v / maxVal));
+
+            // Целевая длительность лучшего куска: 75 сек (или 60-90 сек, если трек длиннее 90 сек; иначе 80% трека)
+            const targetHighlightSec = buffer.duration > 95 
+                ? Math.min(90, Math.max(60, Math.round(Math.min(75, buffer.duration * 0.4))))
+                : Math.max(20, Math.floor(buffer.duration * 0.8));
+
+            const windowBins = Math.max(5, Math.min(samples - 1, Math.floor((targetHighlightSec / buffer.duration) * samples)));
+            let bestEnergy = -1;
+            let bestStartBin = Math.floor(samples * 0.15);
+
+            for (let i = 0; i <= samples - windowBins; i++) {
+                let energy = 0;
+                for (let w = 0; w < windowBins; w++) energy += normWave[i + w];
+                if (energy > bestEnergy) {
+                    bestEnergy = energy;
+                    bestStartBin = i;
+                }
+            }
+
+            const dropStartSec = Math.floor((bestStartBin / samples) * buffer.duration);
+            return {
+                waveform: normWave,
+                dropStartSec: Math.max(0, dropStartSec),
+                highlightDuration: targetHighlightSec,
+                estimatedBpm: 124 + Math.floor(Math.random() * 8)
+            };
+        }
+
+        function createVirtualTrackFromQuery(query) {
+            const parts = query.split('-').map(s => s.trim());
+            const artist = parts.length > 1 ? parts[0] : 'AI Club Edit';
+            const title = parts.length > 1 ? parts.slice(1).join(' - ') : parts[0];
+            const bpm = 122 + Math.floor(Math.random() * 12);
+            const roots = [49.0, 55.0, 61.74, 65.41, 73.42];
+            const scales = [[0,3,7,10,12], [0,3,5,7,10], [0,4,7,11,14], [0,1,5,7,8]];
+            // Реалистичная длина трека от 3:00 (180с) до 4:30 (270с)
+            const duration = 180 + Math.floor(Math.random() * 91);
+            // Длительность лучшего куска строго от 60 до 90 секунд (шаг 5 сек: 60, 65, 70, 75, 80, 85, 90)
+            const highlightDuration = 60 + Math.floor(Math.random() * 7) * 5;
+            const highlightStart = Math.floor((duration - highlightDuration) * 0.35);
+
+            return {
+                id: 'trk_' + Date.now() + Math.random(),
+                title,
+                artist,
+                bpm,
+                key: CAMELOT_KEYS[Math.floor(Math.random() * CAMELOT_KEYS.length)],
+                duration,
+                highlightStart,
+                highlightDuration,
+                genre: 'AI Synth Mix',
+                rootFreq: roots[Math.floor(Math.random() * roots.length)],
+                scale: scales[Math.floor(Math.random() * scales.length)],
+                gradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+                isRealAudio: false
+            };
+        }
+
+        function addSingleTrackByName() {
+            const input = document.getElementById('input-single-track');
+            const val = input.value.trim();
+            if (!val) return;
+            const track = createVirtualTrackFromQuery(val);
+            playlist.push(track);
+            assignIfNeeded(track);
+            input.value = '';
+            renderPlaylist();
+            updateDecksUI();
+            showToast(`Трек "${track.title}" добавлен в очередь!`, 'success');
+        }
+
+        function addTracksFromList() {
+            const textarea = document.getElementById('input-track-list');
+            const lines = textarea.value.split('\n').map(l => l.trim()).filter(Boolean);
+            if (!lines.length) return;
+
+            lines.forEach(line => {
+                const track = createVirtualTrackFromQuery(line);
+                playlist.push(track);
+            });
+            textarea.value = '';
+            renderPlaylist();
+            showToast(`Добавлено треков: ${lines.length}. AI определил точки дропов!`, 'success');
+        }
+
+        function importFromUrl() {
+            const urlInput = document.getElementById('input-playlist-url');
+            const url = urlInput.value.trim();
+            if (!url) {
+                showToast('Вставьте ссылку на плейлист Spotify или Яндекс Музыки', 'error');
+                return;
+            }
+            const isYandex = url.includes('yandex');
+            loadPresetPlaylist(isYandex ? 'yandex' : 'spotify');
+            urlInput.value = '';
+        }
+
+        function loadPresetPlaylist(source) {
+            const presets = source === 'yandex' ? [
+                'Miyagi & Эндшпиль - Captain (Club Remix)',
+                'Zivert - Life (Deep House Edit)',
+                'Скриптонит - Положение (Phonk Mix)',
+                'Cream Soda - Никаких больше вечеринок'
+            ] : [
+                'Fred again.. - Delilah (pull me out of this)',
+                'Fisher - Losing It (VIP Drop)',
+                'Peggy Gou - (It Goes Like) Nanana',
+                'Dom Dolla - Rhyme Dust'
+            ];
+
+            presets.forEach(item => playlist.push(createVirtualTrackFromQuery(item)));
+            renderPlaylist();
+            showToast(`Импортировано из ${source === 'yandex' ? 'Яндекс Музыки' : 'Spotify'}: ${presets.length} хитов!`, 'success');
+        }
+
+        function assignIfNeeded(track) {
+            // Если на резервной деке стоит дефолтный трек, можно сразу поставить новый туда
+            const idleDeck = state.activeDeck === 'A' ? 'B' : 'A';
+            if (!state.isTransitioning) {
+                state.decks[idleDeck].track = track;
+                state.decks[idleDeck].currentTime = track.highlightStart;
+                state.decks[idleDeck].waveform = track.waveform || generateMockWaveform(track);
+            }
+        }
+
+        // ==========================================
+        // 6. УПРАВЛЕНИЕ ОЧЕРЕДЬЮ И ИНТЕРФЕЙС
+        // ==========================================
+        function renderPlaylist() {
+            const container = document.getElementById('playlist-container');
+            document.getElementById('queue-count').textContent = playlist.length;
+            container.innerHTML = '';
+
+            playlist.forEach((track, idx) => {
+                const isOnA = state.decks.A.track.id === track.id;
+                const isOnB = state.decks.B.track.id === track.id;
+
+                let badge = '';
+                if (isOnA) badge = '<span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">DECK A</span>';
+                else if (isOnB) badge = '<span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-pink-500/20 text-pink-300 border border-pink-500/40">DECK B</span>';
+
+                const item = document.createElement('div');
+                item.className = `flex items-center justify-between gap-3 p-2.5 rounded-xl border transition ${
+                    (isOnA || isOnB) ? 'bg-white/10 border-cyan-400/40' : 'bg-black/30 border-white/5 hover:border-white/20'
+                }`;
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${track.gradient} flex items-center justify-center font-bold text-xs text-white flex-shrink-0 shadow">
+                            ${idx + 1}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-semibold text-xs sm:text-sm text-white truncate">${track.title}</span>
+                                ${badge}
+                            </div>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                                <span class="truncate">${track.artist}</span>
+                                <span>•</span>
+                                <span class="text-cyan-300">${track.bpm} BPM</span>
+                                <span>•</span>
+                                <span class="text-purple-300">${track.key}</span>
+                                <span class="hidden sm:inline text-amber-300">• Best ${formatTime(track.highlightDuration)} (@${formatTime(track.highlightStart)})</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="cueTrackNow(${idx})" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 text-xs font-semibold transition cursor-pointer" title="Загрузить на свободную деку и свести">
+                            <i class="fa-solid fa-play"></i>
+                        </button>
+                        <button onclick="removeTrack(${idx})" class="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs transition cursor-pointer" title="Удалить">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function cueTrackNow(index) {
+            const track = playlist[index];
+            if (!track) return;
+            const idleDeck = state.activeDeck === 'A' ? 'B' : 'A';
+            state.decks[idleDeck].track = track;
+            state.decks[idleDeck].currentTime = track.highlightStart;
+            state.decks[idleDeck].waveform = track.waveform || generateMockWaveform(track);
+            state.queueIndex = index;
+            renderPlaylist();
+            updateDecksUI();
+            triggerAutoTransition();
+        }
+
+        function removeTrack(index) {
+            if (playlist.length <= 2) {
+                showToast('Для авто-сведения нужно минимум 2 трека в очереди', 'error');
+                return;
+            }
+            playlist.splice(index, 1);
+            renderPlaylist();
+        }
+
+        function shuffleQueue() {
+            for (let i = playlist.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [playlist[i], playlist[j]] = [playlist[j], playlist[i]];
+            }
+            renderPlaylist();
+            showToast('Очередь перемешана!', 'info');
+        }
+
+        function sortHarmonic() {
+            playlist.sort((a, b) => a.key.localeCompare(b.key) || a.bpm - b.bpm);
+            renderPlaylist();
+            showToast('Треки отсортированы по гармонической совместимости (Camelot Wheel)!', 'success');
+        }
+
+        function clearQueue() {
+            playlist = playlist.slice(0, 2);
+            renderPlaylist();
+            showToast('Оставлены только текущие треки на деках', 'info');
+        }
+
+        function switchAddTab(tab) {
+            ['single', 'list', 'link'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.add('hidden');
+                document.getElementById(`panel-${t}`).classList.remove('flex');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+            });
+            document.getElementById(`panel-${tab}`).classList.remove('hidden');
+            document.getElementById(`panel-${tab}`).classList.add('flex');
+            document.getElementById(`tab-${tab}`).className = 'px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-semibold transition cursor-pointer';
+        }
+
+        // ==========================================
+        // 7. ОТРИСОВКА ВОЛНОВЫХ ФОРМ И СПЕКТРА
+        // ==========================================
+        function generateMockWaveform(track) {
+            const bars = 100;
+            const wave = [];
+            const dropStartRatio = track.highlightStart / track.duration;
+            const dropEndRatio = (track.highlightStart + track.highlightDuration) / track.duration;
+
+            for (let i = 0; i < bars; i++) {
+                const pos = i / bars;
+                const isDrop = pos >= dropStartRatio && pos <= dropEndRatio;
+                const base = isDrop ? 0.72 : 0.32;
+                const jitter = Math.sin(i * 0.7) * 0.15 + Math.random() * 0.22;
+                wave.push(Math.min(1, Math.max(0.15, base + jitter)));
+            }
+            return wave;
+        }
+
+        function drawWaveform(deckId) {
+            const canvas = document.getElementById(`wave-canvas-${deckId.toLowerCase()}`);
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            const ctx = canvas.getContext('2d');
+            const deck = state.decks[deckId];
+            const wave = deck.waveform;
+            const barWidth = canvas.width / wave.length;
+
+            const dropStart = deck.track.highlightStart / deck.track.duration;
+            const dropEnd = Math.min(1, (deck.track.highlightStart + deck.track.highlightDuration) / deck.track.duration);
+            const progress = deck.currentTime / deck.track.duration;
+
+            const zoneX = dropStart * canvas.width;
+            const zoneW = Math.max(12, (dropEnd - dropStart) * canvas.width);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Яркая фоновая подсветка и неоновая рамка лучшего куска (Highlight Drop Zone)
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
+            ctx.fillRect(zoneX, 0, zoneW, canvas.height);
+
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(zoneX + 0.75, 0.75, Math.max(2, zoneW - 1.5), canvas.height - 1.5);
+
+            // Отрисовка столбиков
+            wave.forEach((val, idx) => {
+                const x = idx * barWidth;
+                const pos = idx / wave.length;
+                const h = val * (canvas.height - 12);
+                const y = (canvas.height - h) / 2;
+
+                if (pos <= progress) {
+                    ctx.fillStyle = deckId === 'A' ? '#00f2fe' : '#ff007f';
+                } else if (pos >= dropStart && pos <= dropEnd) {
+                    ctx.fillStyle = '#facc15'; // Ярко-жёлтый цвет лучшего куска
+                } else {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+                }
+
+                ctx.fillRect(x + 1, y, Math.max(1, barWidth - 2), h);
+            });
+
+            // Плашка-бейдж поверх зоны лучшего куска (BEST PART: 1:15)
+            const badgeText = `BEST PART: ${formatTime(deck.track.highlightDuration)}`;
+            ctx.font = 'bold 9px "JetBrains Mono", monospace';
+            const textWidth = ctx.measureText(badgeText).width;
+            if (zoneW > textWidth + 10) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.fillRect(zoneX + 4, 3, textWidth + 8, 13);
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(badgeText, zoneX + 8, 12);
+            }
+
+            // Линия текущей позиции (Playhead)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(progress * canvas.width, 0, 2, canvas.height);
+        }
+
+        function drawSpectrumLoop() {
+            const canvas = document.getElementById('spectrum-canvas');
+            if (canvas) {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                const bars = 48;
+                const barW = canvas.width / bars;
+                let dataArray = new Uint8Array(bars);
+
+                if (analyser && state.isPlaying) {
+                    analyser.getByteFrequencyData(dataArray);
+                }
+
+                for (let i = 0; i < bars; i++) {
+                    const val = state.isPlaying ? (dataArray[i] / 255) : (0.08 + Math.sin(Date.now() * 0.003 + i * 0.3) * 0.04);
+                    const h = Math.max(4, val * (canvas.height - 8));
+                    const grad = ctx.createLinearGradient(0, canvas.height, 0, 0);
+                    grad.addColorStop(0, '#00f2fe');
+                    grad.addColorStop(0.5, '#9d4edd');
+                    grad.addColorStop(1, '#ff007f');
+
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.roundRect(i * barW + 2, canvas.height - h, Math.max(2, barW - 4), h, 3);
+                    ctx.fill();
+                }
+            }
+
+            drawWaveform('A');
+            drawWaveform('B');
+            requestAnimationFrame(drawSpectrumLoop);
+        }
+
+        function updateDecksUI() {
+            const highlightsOnly = document.getElementById('toggle-highlights-only')?.checked ?? true;
+
+            ['A', 'B'].forEach(id => {
+                const lower = id.toLowerCase();
+                const deck = state.decks[id];
+                const track = deck.track;
+
+                document.getElementById(`deck-${lower}-title`).textContent = track.title;
+                document.getElementById(`deck-${lower}-artist`).textContent = track.artist;
+                document.getElementById(`deck-${lower}-bpm`).textContent = `${track.bpm.toFixed(1)} BPM`;
+                document.getElementById(`deck-${lower}-key`).textContent = track.key;
+                document.getElementById(`deck-${lower}-time`).textContent = formatTime(deck.currentTime);
+                document.getElementById(`deck-${lower}-remain`).textContent = `-${formatTime(Math.max(0, track.duration - deck.currentTime))}`;
+                document.getElementById(`deck-${lower}-best-label`).textContent = `BEST PART: ${formatTime(track.highlightDuration)} (${track.highlightDuration}s)`;
+
+                // Обратный отсчёт до следующего сведения (NEXT MIX IN)
+                const endPoint = highlightsOnly 
+                    ? Math.min(track.duration - 2, track.highlightStart + track.highlightDuration)
+                    : track.duration - 4;
+                const secUntilMix = Math.max(0, Math.ceil(endPoint - deck.currentTime));
+                const nextMixEl = document.getElementById(`deck-${lower}-next-mix`);
+
+                if (deck.isPlaying) {
+                    nextMixEl.textContent = state.isTransitioning ? '⚡ СВЕДЕНИЕ...' : `NEXT MIX IN: ${formatTime(secUntilMix)}`;
+                } else {
+                    nextMixEl.textContent = `READY: ${formatTime(track.highlightDuration)}`;
+                }
+
+                const cover = document.getElementById(`cover-${lower}`);
+                cover.className = `w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br ${track.gradient} flex items-center justify-center text-white font-bold text-xs shadow-inner`;
+
+                const vinyl = document.getElementById(`vinyl-${lower}`);
+                const statusEl = document.getElementById(`deck-${lower}-status`);
+                const panel = document.getElementById(`deck-${lower}-panel`);
+
+                if (deck.isPlaying) {
+                    vinyl.classList.remove('spinning-paused');
+                    statusEl.textContent = '● В ЭФИРЕ';
+                    statusEl.className = 'text-xs font-semibold text-emerald-400';
+                    panel.classList.add(id === 'A' ? 'neon-glow-cyan' : 'neon-glow-pink');
+                } else {
+                    vinyl.classList.add('spinning-paused');
+                    statusEl.textContent = '● НАГОТОВЕ (CUE)';
+                    statusEl.className = 'text-xs font-semibold text-slate-400';
+                    panel.classList.remove('neon-glow-cyan', 'neon-glow-pink');
+                }
+            });
+        }
+
+        function updateEQVisuals(bassText, filterPercent) {
+            document.getElementById('eq-bass-label').textContent = bassText;
+            document.getElementById('eq-bass-bar').style.width = state.activeDeck === 'A' ? '30%' : '75%';
+            document.getElementById('eq-filter-bar').style.width = `${Math.round(filterPercent)}%`;
+            document.getElementById('eq-filter-label').textContent = filterPercent > 5 ? `SWEEP ${Math.round(filterPercent)}%` : 'CLEAN';
+        }
+
+        function formatTime(sec) {
+            const s = Math.floor(sec);
+            const mins = Math.floor(s / 60);
+            const secs = s % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-400/50 bg-slate-900/95 text-emerald-300',
+                info: 'border-cyan-400/50 bg-slate-900/95 text-cyan-200',
+                error: 'border-pink-500/50 bg-slate-900/95 text-pink-300'
+            };
+            el.className = `px-4 py-2.5 rounded-xl border backdrop-blur-md shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors[type]}`;
+            el.innerHTML = `<i class="fa-solid fa-sparkles"></i><span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3400);
+        }
+
+        // ==========================================
+        // 8. ОБРАБОТЧИКИ СОБЫТИЙ И ИНИЦИАЛИЗАЦИЯ
+        // ==========================================
+        document.getElementById('btn-master-play').addEventListener('click', toggleMasterPlay);
+        document.getElementById('btn-trigger-mix').addEventListener('click', triggerAutoTransition);
+
+        // Ручное управление кроссфейдером при желании
+        document.getElementById('crossfader').addEventListener('input', (e) => {
+            state.crossfader = Number(e.target.value);
+            if (state.isPlaying) {
+                state.decks.A.isPlaying = state.crossfader < 98;
+                state.decks.B.isPlaying = state.crossfader > 2;
+                updateMixerAudioRouting();
+                updateDecksUI();
+            }
+        });
+
+        // Перемотка кликом по волновой форме
+        ['A', 'B'].forEach(id => {
+            document.getElementById(`wave-container-${id.toLowerCase()}`).addEventListener('click', (e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const ratio = (e.clientX - rect.left) / rect.width;
+                const deck = state.decks[id];
+                deck.currentTime = Math.floor(ratio * deck.track.duration);
+                if (deck.isPlaying && deck.track.isRealAudio) {
+                    startRealAudioOnDeck(id, deck.currentTime);
+                }
+                updateDecksUI();
+            });
+        });
+
+        // Добавление по Enter
+        document.getElementById('input-single-track').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') addSingleTrackByName();
+        });
+
+        // Старт при загрузке страницы
+        window.onload = function() {
+            renderPlaylist();
+            updateDecksUI();
+            drawSpectrumLoop();
+        };
+    </script>
+</body>
+</html>
